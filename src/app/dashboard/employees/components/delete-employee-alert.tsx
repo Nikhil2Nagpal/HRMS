@@ -16,17 +16,14 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 
 interface DeleteEmployeeAlertProps {
-  employeeId: string;
+  onDelete: () => void;
 }
 
-export function DeleteEmployeeAlert({ employeeId }: DeleteEmployeeAlertProps) {
+export function DeleteEmployeeAlert({ onDelete }: DeleteEmployeeAlertProps) {
   const { toast } = useToast();
 
   const handleDelete = () => {
-    // NOTE: This is a mock implementation.
-    // In a real app, you would call an API to delete the data.
-    console.log('Deleting employee:', employeeId);
-
+    onDelete();
     toast({
       title: 'Employee Deleted',
       description: `The employee has been successfully deleted.`,

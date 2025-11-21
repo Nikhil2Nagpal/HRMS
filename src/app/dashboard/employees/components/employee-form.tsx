@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import type { Employee } from '@/lib/types';
+import { useEffect } from 'react';
 
 const formSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters.'),
@@ -27,33 +28,45 @@ type EmployeeFormValues = z.infer<typeof formSchema>;
 
 interface EmployeeFormProps {
   employee?: Employee;
+  onSave: (data: any) => void;
+  onClose: () => void;
 }
 
-export function EmployeeForm({ employee }: EmployeeFormProps) {
+export function EmployeeForm({ employee, onSave, onClose }: EmployeeFormProps) {
   const { toast } = useToast();
   const isEditMode = !!employee;
 
   const form = useForm<EmployeeFormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: isEditMode
-      ? {
-          firstName: employee.firstName,
-          lastName: employee.lastName,
-          email: employee.email,
-          phone: employee.phone,
-        }
-      : {
-          firstName: '',
-          lastName: '',
-          email: '',
-          phone: '',
-        },
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      phone: '',
+    },
   });
 
+  useEffect(() => {
+    if (isEditMode && employee) {
+      form.reset({
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        email: employee.email,
+        phone: employee.phone,
+      });
+    } else {
+      form.reset({
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+      });
+    }
+  }, [employee, isEditMode, form]);
+
   function onSubmit(values: EmployeeFormValues) {
-    // NOTE: This is a mock implementation.
-    // In a real app, you would call an API to save the data.
-    console.log(values);
+    const dataToSave = isEditMode ? { ...employee, ...values } : values;
+    onSave(dataToSave);
 
     toast({
       title: isEditMode ? 'Employee Updated' : 'Employee Added',
@@ -61,10 +74,6 @@ export function EmployeeForm({ employee }: EmployeeFormProps) {
         isEditMode ? 'updated' : 'added'
       }.`,
     });
-    
-    // Here you would typically close the dialog.
-    // Since we don't have control over the Dialog's open state from here,
-    // we'll just show the toast. In a real app, you'd lift state up.
   }
 
   return (
@@ -124,7 +133,10 @@ export function EmployeeForm({ employee }: EmployeeFormProps) {
             </FormItem>
           )}
         />
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
           <Button type="submit">{isEditMode ? 'Save Changes' : 'Add Employee'}</Button>
         </div>
       </form>

@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -9,21 +12,12 @@ import {
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { employees, teams, employeeTeams } from '@/lib/data';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { employees as initialEmployees, teams, employeeTeams } from '@/lib/data';
+import { PlusCircle } from 'lucide-react';
 import { EmployeeForm } from './components/employee-form';
 import {
   Dialog,
@@ -32,9 +26,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { DeleteEmployeeAlert } from './components/delete-employee-alert';
+import type { Employee } from '@/lib/types';
+import { EmployeeTableRow } from './components/employee-table-row';
 
 export default function EmployeesPage() {
+  const [employees, setEmployees] = useState<Employee[]>(initialEmployees);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState<Employee | undefined>(undefined);
+
+
   const getEmployeeTeams = (employeeId: string) => {
     return employeeTeams
       .filter((et) => et.employeeId === employeeId)
@@ -42,22 +42,59 @@ export default function EmployeesPage() {
       .filter(Boolean) as (typeof teams)[0][];
   };
 
+  const handleAddEmployee = (employee: Omit<Employee, 'id' | 'createdAt' | 'organisationId'>) => {
+    const newEmployee: Employee = {
+      ...employee,
+      id: `emp_${Date.now()}`,
+      organisationId: 'org_1',
+      createdAt: new Date().toISOString(),
+    };
+    setEmployees((prev) => [...prev, newEmployee]);
+    setIsFormOpen(false);
+  };
+
+  const handleUpdateEmployee = (employee: Employee) => {
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === employee.id ? employee : e))
+    );
+    setIsFormOpen(false);
+    setEditingEmployee(undefined);
+  };
+  
+  const handleDeleteEmployee = (employeeId: string) => {
+    setEmployees((prev) => prev.filter((e) => e.id !== employeeId));
+  };
+
+  const handleOpenForm = (employee?: Employee) => {
+    setEditingEmployee(employee);
+    setIsFormOpen(true);
+  };
+
+  const handleCloseForm = () => {
+    setIsFormOpen(false);
+    setEditingEmployee(undefined);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl">Employees</h1>
-        <Dialog>
+        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
           <DialogTrigger asChild>
-            <Button className="ml-auto" size="sm">
+            <Button className="ml-auto" size="sm" onClick={() => handleOpenForm()}>
               <PlusCircle className="h-4 w-4 mr-2" />
               Add Employee
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Add New Employee</DialogTitle>
+              <DialogTitle>{editingEmployee ? 'Edit' : 'Add New'} Employee</DialogTitle>
             </DialogHeader>
-            <EmployeeForm />
+            <EmployeeForm 
+              employee={editingEmployee}
+              onSave={editingEmployee ? handleUpdateEmployee : handleAddEmployee}
+              onClose={handleCloseForm}
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -83,53 +120,13 @@ export default function EmployeesPage() {
             </TableHeader>
             <TableBody>
               {employees.map((employee) => (
-                <TableRow key={employee.id}>
-                  <TableCell className="font-medium">
-                    {employee.firstName} {employee.lastName}
-                  </TableCell>
-                  <TableCell>{employee.email}</TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {employee.phone}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1 flex-wrap">
-                      {getEmployeeTeams(employee.id).map((team) => (
-                        <Badge key={team.id} variant="secondary">
-                          {team.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Dialog>
-                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            aria-haspopup="true"
-                            size="icon"
-                            variant="ghost"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DialogTrigger asChild>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
-                          </DialogTrigger>
-                           <DeleteEmployeeAlert employeeId={employee.id} />
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Edit Employee</DialogTitle>
-                        </DialogHeader>
-                        <EmployeeForm employee={employee} />
-                      </DialogContent>
-                    </Dialog>
-                  </TableCell>
-                </TableRow>
+                <EmployeeTableRow
+                  key={employee.id}
+                  employee={employee}
+                  teams={getEmployeeTeams(employee.id)}
+                  onEdit={() => handleOpenForm(employee)}
+                  onDelete={() => handleDeleteEmployee(employee.id)}
+                />
               ))}
             </TableBody>
           </Table>
